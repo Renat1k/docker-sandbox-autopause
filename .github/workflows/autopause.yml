@@ -1,0 +1,80 @@
+name: Pause Docker OpenCode sandbox
+
+on:
+  schedule:
+    - cron: "0 2 * * *"
+      timezone: "Europe/Copenhagen"
+    - cron: "0 9 * * 1-5"
+      timezone: "Europe/Copenhagen"
+  workflow_dispatch: # Manual runs only verify access; they never stop the sandbox.
+
+permissions: {}
+
+jobs:
+  pause:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Stop the sandbox if running
+        env:
+          DOCKER_ID: ${{ secrets.DOCKER_ID }}
+          DOCKER_PAT: ${{ secrets.DOCKER_PAT }}
+          SANDBOX_ID: sbx_001m9bfp754y4htb0j2sj02mygp
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$DOCKER_ID" || -z "$DOCKER_PAT" ]]; then
+            echo "::error::Missing Docker Actions secrets"
+            exit 1
+          fi
+
+          auth_json=$(jq -nc --arg id "$DOCKER_ID" --arg pat "$DOCKER_PAT" '{identifier:$id,secret:$pat}')
+          access_token=$(curl --fail --silent --show-error --retry 3 \
+            --request POST https://hub.docker.com/v2/auth/token \
+            --header "Content-Type: application/json" \
+            --data "$auth_json" | jq -er '.access_token')
+          unset auth_json
+          api="https://connect.docker.com/sandboxes/v1/sandboxes/$SANDBOX_ID"
+
+          for attempt in 1 2 3 4 5 6; do
+            read_code=$(curl --silent --show-error --retry 3 \
+              --output "$RUNNER_TEMP/sandbox.json" --write-out '%{http_code}' \
+              --header "Authorization: Bearer $access_token" "$api")
+            if [[ "$read_code" == "404" ]]; then
+              echo "Sandbox no longer exists; nothing to stop."
+              exit 0
+            fi
+            if [[ "$read_code" != "200" ]]; then
+              echo "::error::Sandbox read returned HTTP $read_code"
+              exit 1
+            fi
+            state=$(jq -er '.core.status' "$RUNNER_TEMP/sandbox.json")
+            etag=$(jq -er '.core.etag' "$RUNNER_TEMP/sandbox.json")
+            echo "Sandbox status: $state"
+
+            if [[ "$GITHUB_EVENT_NAME" == "workflow_dispatch" ]]; then
+              echo "Manual dry run succeeded. No stop request was sent."
+              exit 0
+            fi
+            case "$state" in
+              stopped|stopping) echo "Already stopping or stopped."; exit 0 ;;
+              starting|creating) sleep 10; continue ;;
+              running) ;;
+              *) echo "::error::Cannot stop sandbox in state $state"; exit 1 ;;
+            esac
+
+            stop_code=$(curl --silent --show-error --retry 3 \
+              --request POST "$api/stop" \
+              --header "Authorization: Bearer $access_token" \
+              --header "If-Match: $etag" \
+              --header "Content-Type: application/json" \
+              --data '{}' --output "$RUNNER_TEMP/stop.json" \
+              --write-out '%{http_code}')
+            case "$stop_code" in
+              200|202) echo "Stop accepted (HTTP $stop_code)."; exit 0 ;;
+              412|409) sleep 3 ;; # Re-read after a concurrent state change.
+              *) echo "::error::Sandbox stop returned HTTP $stop_code"; exit 1 ;;
+            esac
+          done
+          echo "::error::Sandbox did not reach a stoppable state."
+          exit 1
