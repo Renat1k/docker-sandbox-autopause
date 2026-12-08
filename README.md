@@ -1,2 +1,17 @@
-# docker-sandbox-autopause
-Stops the OpenCode cloud sandbox on a weekday and nightly schedule. No automatic starts.
+# Автоостановка Docker sandbox
+
+Цель: [OpenCode sandbox y1qpuc](https://agentic-platform.docker.com/sandboxes/sbx_001m9bfp754y4htb0j2sj02mygp).
+
+[Workflow](.github/workflows/autopause.yml) **только останавливает** этот sandbox:
+- ежедневно в **02:00**;
+- в будние дни (пн–пт) дополнительно в **09:00**.
+
+Часовой пояс — **Europe/Copenhagen** (с переходом на летнее время). Автоматического запуска нет. Если включить sandbox вручную после 09:00, он работает до следующей остановки; если он уже работал до 09:00 в будний день, будет остановлен. В выходные он сам не запускается.
+
+Чтобы проверить доступ к Docker API без остановки, запустите workflow вручную через **Actions → Pause Docker OpenCode sandbox → Run workflow**. Ручной запуск — только dry run. В логах должно быть `Manual dry run succeeded. No stop request was sent.`
+
+Для работы расписания в **Settings → Secrets and variables → Actions** сохранены `DOCKER_ID` и `DOCKER_PAT`. Docker PAT выпущен отдельно для этой автоматизации с доступом к Cloud Sandboxes и истекает **08.12.2027 в 00:00 (Europe/Copenhagen)**; до этой даты его понадобится обновить. Существующий GitHub-токен внутри sandbox не менялся.
+
+После остановки файлы и чат остаются в sandbox. Для ручного запуска откройте ссылку выше и выберите **Restore to connect**. Запущенное задание при остановке прерывается. Таймер самого Docker дополнительно останавливает sandbox через 24 часа после каждого запуска.
+
+GitHub Actions запускает задания по расписанию с возможной задержкой или пропуском при высокой нагрузке. Проверяйте историю запусков и уведомления об ошибках; это не гарантия остановки ровно в секунду.
