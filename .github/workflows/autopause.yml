@@ -3,7 +3,7 @@ name: Docker sandbox schedule
 on:
   schedule:
     # Hourly in UTC; the job checks Europe/Copenhagen local time so DST is handled.
-    - cron: "0 * * * *"
+    - cron: "*/5 * * * *"
   workflow_dispatch:
     inputs:
       action:
