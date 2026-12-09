@@ -13,16 +13,20 @@ The workflow starts and stops an OpenCode cloud sandbox on a schedule in **Europ
 
 There is no automatic start on weekends. A sandbox started manually runs until the next scheduled stop.
 
+## How it is triggered
+
+- A Cloudflare Worker runs hourly, checks Europe/Copenhagen local time, and dispatches this workflow with `workflow_dispatch`.
+- The workflow can also be started manually from **Actions -> Docker sandbox schedule -> Run workflow**.
+- The hourly `schedule` in the workflow file is a backup trigger.
+
 ## Credentials
 
-Stored as GitHub Actions secrets, never in this repository:
+GitHub Actions secrets, never in this repository:
 
 - `DOCKER_ID` - Docker account name
 - `DOCKER_PAT` - Docker token scoped to Cloud Sandboxes only, with no repository access
 - `SANDBOX_ID` - the target sandbox
 
-## Manual control
+The Cloudflare Worker stores a separate GitHub token with workflow scope. It is kept in Cloudflare secrets, not here.
 
-Open **Actions -> Docker sandbox schedule -> Run workflow** and choose `dry-run`, `start`, or `stop`.
-
-The workflow also writes a monthly keepalive commit so GitHub does not disable the schedule after 60 days without repository activity.
+The workflow also writes a monthly keepalive commit so GitHub does not disable the public repository schedule after 60 days without repository activity.
