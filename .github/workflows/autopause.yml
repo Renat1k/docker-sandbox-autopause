@@ -55,7 +55,7 @@ jobs:
             action="$INPUT_ACTION"
           else
             action="none"
-            if [[ "$local_hour" == "02" ]]; then action="stop"; fi
+            if [[ "$local_hour" == "02" ]]; then action=""; fi
             if [[ "$local_hour" == "07" && "$local_dow" -le 5 ]]; then action="start"; fi
             if [[ "$local_hour" == "09" && "$local_dow" -le 5 ]]; then action="stop"; fi
             if [[ "$local_hour" == "15" && "$local_dow" -le 5 ]]; then action="start"; fi
